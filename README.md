@@ -91,10 +91,13 @@ accepted; unknown action kinds are labeled **Other change**.
 The SDK and C4 layout library are pinned to public Git commits in `Cargo.toml`.
 The pinned Rust toolchain includes `wasm32-wasip2`; `Cargo.lock` freezes the
 resolved dependencies. `.pitwall-sdk-rev` names the matching SDK/checker revision.
+The build and Cargo wrapper share path-remapping flags, including test harness
+child builds, so release components do not embed source/cache/target locations.
+The component build audits its bytes before copying the artifact.
 
 ```sh
-cargo test
-cargo clippy --all-targets -- -D warnings
+python3 scripts/cargo.py test --locked
+python3 scripts/cargo.py clippy --locked --all-targets -- -D warnings
 python3 scripts/check-deps.py
 python3 scripts/build-component.py
 pitwall extension check .
