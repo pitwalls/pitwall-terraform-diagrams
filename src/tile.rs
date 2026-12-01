@@ -2,7 +2,7 @@ use crate::{
     connections::{self, Emphasis},
     icons::{self, Glyph},
     layout::{self, Drawing},
-    model::{Action, Diagram},
+    model::{Action, Diagram, Resource},
 };
 use pitwall_extension::prelude::*;
 use pitwall_extension::tools::{Call, Presented, Reply, ToolError};
@@ -20,6 +20,24 @@ pub struct Input {
     pub graph_path: String,
     #[serde(default)]
     pub plan_path: String,
+}
+
+fn resource_reference(resource: &Resource) -> AnyElement {
+    v_flex()
+        .gap_1()
+        .min_w(px(0.))
+        .child(
+            text(format!("{} · {}", resource.name, resource.kind))
+                .font_mono()
+                .text_xs()
+                .text_color(Token::Text2),
+        )
+        .child(
+            copyable(&resource.address)
+                .mono()
+                .tooltip(&resource.address),
+        )
+        .into_element()
 }
 #[derive(Clone, Serialize, Deserialize)]
 struct Stored {
@@ -674,16 +692,16 @@ impl Tile for Terraform {
                     .max_width((rect.w as f32 - 50.).max(10.)),
                 );
         }
-        let mut connections: Vec<_> = drawing.placed.edges.iter().zip(&graph.edges).collect();
+        let mut edges: Vec<_> = drawing.placed.edges.iter().zip(&graph.edges).collect();
         // Highlighted incident links sit above unrelated crossings, while all
         // geometry and resource-to-dependency endpoints stay unchanged.
-        connections.sort_by_key(|(_, relationship)| {
+        edges.sort_by_key(|(_, relationship)| {
             matches!(
                 Emphasis::for_edge(**relationship, selected),
                 Emphasis::DependsOn | Emphasis::RequiredBy
             )
         });
-        for (edge, &relationship) in connections {
+        for (edge, &relationship) in edges {
             let points: Vec<_> = edge
                 .points
                 .iter()
@@ -817,7 +835,12 @@ impl Tile for Terraform {
                             },
                         ))),
                 )
-                .child(copyable(&resource.address).mono())
+                .child(text(&resource.name).font_mono().font_semibold())
+                .child(
+                    copyable(&resource.address)
+                        .mono()
+                        .tooltip(&resource.address),
+                )
                 .child(text("Type").text_xs().text_color(Token::Text3))
                 .child(copyable(&resource.kind).mono())
                 .child(text("Module").text_xs().text_color(Token::Text3))
@@ -846,7 +869,7 @@ impl Tile for Terraform {
                 .edges
                 .iter()
                 .filter(|&&(a, _)| a == index)
-                .map(|&(_, b)| graph.resources[b].address.clone())
+                .map(|&(_, b)| &graph.resources[b])
                 .collect();
             if deps.is_empty() {
                 details = details.child(
@@ -856,14 +879,14 @@ impl Tile for Terraform {
                 );
             }
             for dep in deps {
-                details = details.child(copyable(dep).mono());
+                details = details.child(resource_reference(dep));
             }
             details = details.child(text("Required by").font_semibold().text_sm());
             let dependents: Vec<_> = graph
                 .edges
                 .iter()
                 .filter(|&&(_, target)| target == index)
-                .map(|&(source, _)| graph.resources[source].address.clone())
+                .map(|&(source, _)| &graph.resources[source])
                 .collect();
             if dependents.is_empty() {
                 details = details.child(
@@ -873,7 +896,7 @@ impl Tile for Terraform {
                 );
             }
             for dependent in dependents {
-                details = details.child(copyable(dependent).mono());
+                details = details.child(resource_reference(dependent));
             }
             if !resource.in_graph {
                 details=details.child(text("Plan-only resource: historical dependency links are not present in the current graph.").text_sm().text_color(Token::Text3));

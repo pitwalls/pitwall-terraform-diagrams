@@ -66,11 +66,11 @@
   "screenshots": [
     {
       "path": "screenshots/diagram.png",
-      "caption": "Native Terraform resource diagram, grouped by module with saved-plan change labels"
+      "caption": "Native module and resource icons with saved-plan change labels"
     },
     {
       "path": "screenshots/details.png",
-      "caption": "Inspect a resource and its dependency links without displaying attribute values"
+      "caption": "Solid outgoing dependencies and dashed required-by links, with readable resource references"
     }
   ]
 }

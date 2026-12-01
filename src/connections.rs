@@ -113,7 +113,7 @@ pub fn draw(route: &Route, emphasis: Emphasis) -> Vec<Shape> {
     path = path.line_to(route.end.0, route.end.1);
     let (color, head, width) = match emphasis {
         Emphasis::Normal => (Token::Text3, Token::Text2, 1.7),
-        Emphasis::DependsOn | Emphasis::RequiredBy => (Token::Focus, Token::Focus, 2.5),
+        Emphasis::DependsOn | Emphasis::RequiredBy => (Token::Text, Token::Text, 2.5),
         Emphasis::Dimmed => (Token::Text4, Token::Text4, 1.1),
     };
     let halo = path.clone().stroke(Token::Surface, width + 3.);

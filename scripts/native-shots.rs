@@ -110,6 +110,7 @@ fn terraform_publication_shots() {
                 assert!(Instant::now() < end);
                 std::thread::sleep(Duration::from_millis(20));
             }
+            assert!(cx.update(|cx| tile.read(cx).texts().iter().any(|s| s == "app")));
             assert!(cx.update(|cx| tile.read(cx).press_key("f", cx)));
         }
         for (theme, light) in [("dark", false), ("light", true)] {

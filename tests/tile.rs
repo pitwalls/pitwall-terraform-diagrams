@@ -90,7 +90,7 @@ fn vector_glyphs_keep_theme_tokens_labels_and_resource_hit_regions() {
 #[test]
 fn selecting_a_resource_distinguishes_dependencies_and_required_by_links() {
     let mut t = tile();
-    let dot = r#"digraph {"module.app.aws_instance.web" -> "module.net.aws_subnet.app"; "module.data.aws_db_instance.main" -> "module.net.aws_subnet.app"; "module.net.aws_subnet.app" -> "module.net.aws_vpc.main"; "module.logs.aws_s3_bucket.logs" -> "module.net.aws_vpc.main";}"#;
+    let dot = r#"digraph {"module.app.aws_instance.web[0]" -> "module.net.aws_subnet.app"; "module.app.aws_instance.web[1]" -> "module.net.aws_subnet.app"; "module.net.aws_subnet.app" -> "module.net.aws_vpc.main"; "module.logs.aws_s3_bucket.logs" -> "module.net.aws_vpc.main";}"#;
     assert!(show(&mut t, "builder", "links", dot).is_ok());
     let original = format!("{:?}", t.canvas("diagram").ops);
     let scale = t.canvas("diagram").transform.scale;
@@ -123,7 +123,7 @@ fn selecting_a_resource_distinguishes_dependencies_and_required_by_links() {
                 DrawOp::Path(path)
                     if matches!(
                         path.stroke.as_ref().map(|s| &s.color),
-                        Some(Paint::Token(Token::Focus))
+                        Some(Paint::Token(Token::Text))
                     ) =>
                 {
                     path.stroke.as_ref()
@@ -146,7 +146,7 @@ fn selecting_a_resource_distinguishes_dependencies_and_required_by_links() {
             2,
             "two incoming required-by links"
         );
-        assert_eq!(t.canvas("diagram").ops.iter().filter(|op|matches!(op,DrawOp::Path(path) if matches!(path.fill,Some(Paint::Token(Token::Focus))))).count(),3);
+        assert_eq!(t.canvas("diagram").ops.iter().filter(|op|matches!(op,DrawOp::Path(path) if matches!(path.fill,Some(Paint::Token(Token::Text))))).count(),3);
         assert_eq!(bounds(&t), original_bounds);
         assert_eq!(t.canvas("diagram").transform.scale, scale);
         let text = t.text_snapshot();
@@ -156,7 +156,9 @@ fn selecting_a_resource_distinguishes_dependencies_and_required_by_links() {
             "Solid highlight: depends on",
             "Dashed highlight: required by",
             "module.app.aws_instance.web",
-            "module.data.aws_db_instance.main",
+            "module.app.aws_instance.web[1]",
+            "web[0] · aws_instance",
+            "web[1] · aws_instance",
             "module.net.aws_vpc.main",
         ] {
             assert!(text.contains(label), "{label}");

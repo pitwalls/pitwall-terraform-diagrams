@@ -204,7 +204,7 @@ impl Glyph {
             Self::Database => "Database",
             Self::Storage => "Storage",
             Self::Network => "Network",
-            Self::Queue => "Queue",
+            Self::Queue => "Messaging",
             Self::Function => "Function",
             Self::Container => "Container",
             Self::Identity => "Identity",
