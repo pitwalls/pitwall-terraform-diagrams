@@ -630,6 +630,7 @@ impl Tile for Terraform {
         let (viewport, selected) = (state.viewport, state.selected);
         let mut canvas = canvas()
             .id("diagram")
+            .size_full()
             .label("Terraform resources and dependencies")
             .flex_1()
             .min_w(px(0.))
@@ -773,9 +774,9 @@ impl Tile for Terraform {
                 }
             }));
         let mut body = if size.0 >= 760. {
-            h_flex().flex_1().min_h(px(0.)).child(canvas)
+            h_flex().id("body").flex_1().min_h(px(0.)).child(canvas)
         } else {
-            v_flex().flex_1().min_h(px(0.)).child(canvas)
+            v_flex().id("body").flex_1().min_h(px(0.)).child(canvas)
         };
         if let Some(resource) = selected.and_then(|i| graph.resources.get(i)) {
             let close = id.clone();
@@ -799,18 +800,18 @@ impl Tile for Terraform {
                         ))),
                 )
                 .child(copyable(&resource.address).mono())
+                .child(text("Type").text_xs().text_color(Token::Text3))
+                .child(copyable(&resource.kind).mono())
+                .child(text("Module").text_xs().text_color(Token::Text3))
+                .child(copyable(&resource.module).mono())
+                .child(text("Plan").text_xs().text_color(Token::Text3))
                 .child(
-                    key_values()
-                        .entry("Type", &resource.kind)
-                        .entry("Module", &resource.module)
-                        .entry(
-                            "Plan",
-                            if graph.plan {
-                                resource.action.label()
-                            } else {
-                                "No plan loaded"
-                            },
-                        ),
+                    text(if graph.plan {
+                        resource.action.label()
+                    } else {
+                        "No plan loaded"
+                    })
+                    .text_color(action_color(resource.action)),
                 )
                 .child(text("Depends on").font_semibold().text_sm());
             let deps: Vec<_> = graph
