@@ -1,10 +1,209 @@
 //! Behavior through the actual WebAssembly tile runtime, not a mocked renderer.
-use pitwall_extension_test::{Called, DrawOp, Harness, Session};
+use pitwall_extension_test::{Called, DrawOp, Harness, Paint, Session, Token};
 use serde_json::{json, Value};
 use std::time::Duration;
 const DOT: &str = include_str!("../examples/graph.dot");
 const PLAN: &str = include_str!("../examples/plan.json");
 const SMALL: &str = r#"digraph {"aws_vpc.other";}"#;
+
+#[test]
+fn vector_glyphs_keep_theme_tokens_labels_and_resource_hit_regions() {
+    use terraform_diagrams::icons::Glyph;
+    let kinds = [
+        "aws_instance",
+        "aws_db_instance",
+        "aws_s3_bucket",
+        "aws_vpc",
+        "aws_sqs_queue",
+        "aws_lambda_function",
+        "aws_ecs_service",
+        "aws_iam_role",
+        "terraform_data",
+        "custom_unknown",
+    ];
+    let dot = format!(
+        "digraph {{ {} }}",
+        kinds
+            .iter()
+            .map(|kind| format!("\"module.icons.{kind}.example\";"))
+            .collect::<String>()
+    );
+    let mut t = tile();
+    assert!(show(&mut t, "builder", "icons", &dot).is_ok());
+    let expected_paths = Glyph::Root.paths().len()
+        + Glyph::Module.paths().len()
+        + kinds
+            .iter()
+            .map(|kind| Glyph::resource(kind).paths().len())
+            .sum::<usize>();
+    for light in [false, true] {
+        if light {
+            t.light();
+        }
+        let canvas = t.canvas("diagram");
+        assert_eq!(canvas.regions.len(), kinds.len());
+        assert_eq!(
+            canvas
+                .ops
+                .iter()
+                .filter(|op| matches!(op, DrawOp::Path(_)))
+                .count(),
+            expected_paths
+        );
+        for op in &canvas.ops {
+            if let DrawOp::Path(path) = op {
+                assert!(
+                    path.fill.is_none(),
+                    "glyphs do not obscure labels or plan marks"
+                );
+                assert!(
+                    matches!(
+                        path.stroke.as_ref().map(|stroke| &stroke.color),
+                        Some(Paint::Token(_))
+                    ),
+                    "glyphs resolve from the active theme"
+                );
+            }
+        }
+        for kind in kinds {
+            let address = format!("module.icons.{kind}.example");
+            let region = canvas
+                .regions
+                .iter()
+                .find(|region| region.label == address)
+                .unwrap();
+            assert!(region
+                .tooltip
+                .as_ref()
+                .unwrap()
+                .contains(Glyph::resource(kind).label()));
+            assert!(canvas.ops.iter().any(|op| matches!(op, DrawOp::Text(text) if text.text==kind && text.at.x==region.rect.x+12.)));
+            assert!(canvas.ops.iter().any(|op| matches!(op, DrawOp::Text(text) if text.text=="example" && text.at.x==region.rect.x+42.)));
+        }
+    }
+    t.type_into("find", "custom_unknown");
+    assert!(t.canvas("diagram").ops.iter().any(|op| matches!(op, DrawOp::Path(path) if matches!(path.stroke.as_ref().map(|stroke| &stroke.color), Some(Paint::Token(Token::Text4))))));
+    t.click_region("module.icons.custom_unknown.example");
+    assert!(t.text_snapshot().contains("custom_unknown"));
+}
+
+#[test]
+fn selecting_a_resource_distinguishes_dependencies_and_required_by_links() {
+    let mut t = tile();
+    let dot = r#"digraph {"module.app.aws_instance.web[0]" -> "module.net.aws_subnet.app"; "module.app.aws_instance.web[1]" -> "module.net.aws_subnet.app"; "module.net.aws_subnet.app" -> "module.net.aws_vpc.main"; "module.logs.aws_s3_bucket.logs" -> "module.net.aws_vpc.main";}"#;
+    assert!(show(&mut t, "builder", "links", dot).is_ok());
+    let original = format!("{:?}", t.canvas("diagram").ops);
+    let scale = t.canvas("diagram").transform.scale;
+    let bounds = |t: &Session| {
+        t.canvas("diagram")
+            .regions
+            .iter()
+            .map(|r| {
+                (
+                    r.label.clone(),
+                    r.rect.x,
+                    r.rect.y,
+                    r.rect.width,
+                    r.rect.height,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let original_bounds = bounds(&t);
+    for light in [false, true] {
+        if light {
+            t.light();
+        }
+        t.click_region("module.net.aws_subnet.app");
+        let selected_canvas = t.canvas("diagram");
+        let lines: Vec<_> = selected_canvas
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                DrawOp::Path(path)
+                    if matches!(
+                        path.stroke.as_ref().map(|s| &s.color),
+                        Some(Paint::Token(Token::Text))
+                    ) =>
+                {
+                    path.stroke.as_ref()
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            lines.len(),
+            3,
+            "only the selected resource's actual incident links are highlighted"
+        );
+        assert_eq!(
+            lines.iter().filter(|line| line.dash.is_empty()).count(),
+            1,
+            "one outgoing dependency"
+        );
+        assert_eq!(
+            lines.iter().filter(|line| !line.dash.is_empty()).count(),
+            2,
+            "two incoming required-by links"
+        );
+        assert_eq!(t.canvas("diagram").ops.iter().filter(|op|matches!(op,DrawOp::Path(path) if matches!(path.fill,Some(Paint::Token(Token::Text))))).count(),3);
+        assert_eq!(bounds(&t), original_bounds);
+        assert_eq!(t.canvas("diagram").transform.scale, scale);
+        let text = t.text_snapshot();
+        for label in [
+            "Depends on",
+            "Required by",
+            "Solid highlight: depends on",
+            "Dashed highlight: required by",
+            "module.app.aws_instance.web",
+            "module.app.aws_instance.web[1]",
+            "web[0] · aws_instance",
+            "web[1] · aws_instance",
+            "module.net.aws_vpc.main",
+        ] {
+            assert!(text.contains(label), "{label}");
+        }
+        t.click_text("Close");
+        assert_eq!(
+            format!("{:?}", t.canvas("diagram").ops),
+            original,
+            "selection does not change topology, labels or layout"
+        );
+    }
+}
+
+#[test]
+fn undo_clears_selection_instead_of_highlighting_another_restored_resource() {
+    let mut t = tile();
+    assert!(show(
+        &mut t,
+        "builder",
+        "infra",
+        r#"digraph {"aws_subnet.app" -> "aws_vpc.main";}"#
+    )
+    .is_ok());
+    assert!(show(
+        &mut t,
+        "builder",
+        "infra",
+        r#"digraph {"aws_instance.web" -> "aws_db_instance.primary";}"#
+    )
+    .is_ok());
+    let replacement = t.last_call().unwrap();
+    t.click_region("aws_instance.web");
+    assert!(t.find_text("Resource details").is_some());
+    t.undo(replacement);
+    assert!(t.find_text("Resource details").is_none());
+    assert_eq!(
+        t.canvas("diagram")
+            .regions
+            .iter()
+            .map(|r| r.label.as_str())
+            .collect::<Vec<_>>(),
+        vec!["aws_subnet.app", "aws_vpc.main"]
+    );
+    assert!(!t.canvas("diagram").ops.iter().any(|op| matches!(op,DrawOp::Path(path) if matches!(path.stroke.as_ref().map(|s|&s.color),Some(Paint::Token(Token::Text))))));
+}
 fn tile() -> Session {
     let mut t = Harness::build(env!("CARGO_MANIFEST_DIR"))
         .project("example")

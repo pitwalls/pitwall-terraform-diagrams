@@ -2,11 +2,19 @@
 
 A native Terraform resource diagram beside your coding agents. Resources are
 arranged inside their Terraform modules. Dependency arrows, zoom, pan and a
-clickable resource inspector make a large graph easier to explore. An optional
+clickable resource inspector make a large graph easier to explore. Theme-aware
+vector icons distinguish root and child modules, compute, databases, storage,
+networking, queues, functions, containers, identity and configuration. Unknown
+resource types keep a neutral icon; full Terraform type labels remain visible. An optional
 saved plan adds **Create**, **Update**, **Replace**, **Destroy**, **Read**, **Import**
 and **Forget** labels using Pitwall's theme colors.
 
-Requires Pitwall 0.9.0 or later. Version 0.1.0 uses Pitwall’s preview Tile SDK.
+Select a resource to highlight its incident dependencies. Solid highlighted
+arrows show what it **depends on**; dashed highlighted arrows show resources it
+is **required by**. The inspector lists both directions. Every arrow still points
+from the supplied resource to its dependency; these are not network-traffic paths.
+
+Requires Pitwall 0.9.0 or later. Version 0.2.0 uses Pitwall’s preview Tile SDK.
 [Source and releases](https://github.com/pitwalls/pitwall-terraform-diagrams).
 
 ![Native Terraform diagram with plan change labels](screenshots/diagram-dark.png)

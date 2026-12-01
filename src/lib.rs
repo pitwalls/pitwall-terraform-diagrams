@@ -1,4 +1,6 @@
+pub mod connections;
 pub mod dot;
+pub mod icons;
 pub mod layout;
 pub mod model;
 pub mod tile;
