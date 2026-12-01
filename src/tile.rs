@@ -1,4 +1,6 @@
 use crate::{
+    connections::{self, Emphasis},
+    icons::{self, Glyph},
     layout::{self, Drawing},
     model::{Action, Diagram},
 };
@@ -645,6 +647,17 @@ impl Tile for Terraform {
                         .radius(10.)
                         .dash([5., 4.]),
                 )
+                .draws(icons::draw(
+                    if module == "root" {
+                        Glyph::Root
+                    } else {
+                        Glyph::Module
+                    },
+                    rect.x as f32 + 12.,
+                    rect.y as f32 + 4.,
+                    18.,
+                    Token::Text3,
+                ))
                 .draw(
                     Label::new(
                         if module == "root" {
@@ -652,39 +665,35 @@ impl Tile for Terraform {
                         } else {
                             module
                         },
-                        rect.x as f32 + 12.,
+                        rect.x as f32 + 38.,
                         rect.y as f32 + 6.,
                     )
                     .size(12.)
                     .semibold()
                     .color(Token::Text3)
-                    .max_width((rect.w as f32 - 24.).max(10.)),
+                    .max_width((rect.w as f32 - 50.).max(10.)),
                 );
         }
-        for edge in &drawing.placed.edges {
-            if let Some(first) = edge.points.first() {
-                let mut path = Shape::path().move_to(first.x as f32, first.y as f32);
-                for point in edge.points.iter().skip(1) {
-                    path = path.line_to(point.x as f32, point.y as f32);
-                }
-                canvas = canvas.draw(path.stroke(Token::Text4, 1.4));
-                if let [.., before, end] = edge.points.as_slice() {
-                    let dx = (end.x - before.x) as f32;
-                    let dy = (end.y - before.y) as f32;
-                    let length = dx.hypot(dy);
-                    if length > 0.01 {
-                        let (ux, uy) = (dx / length, dy / length);
-                        let (x, y) = (end.x as f32, end.y as f32);
-                        canvas = canvas.draw(
-                            Shape::path()
-                                .move_to(x, y)
-                                .line_to(x - ux * 8. - uy * 4., y - uy * 8. + ux * 4.)
-                                .line_to(x - ux * 8. + uy * 4., y - uy * 8. - ux * 4.)
-                                .close()
-                                .fill(Token::Text3),
-                        );
-                    }
-                }
+        let mut connections: Vec<_> = drawing.placed.edges.iter().zip(&graph.edges).collect();
+        // Highlighted incident links sit above unrelated crossings, while all
+        // geometry and resource-to-dependency endpoints stay unchanged.
+        connections.sort_by_key(|(_, relationship)| {
+            matches!(
+                Emphasis::for_edge(**relationship, selected),
+                Emphasis::DependsOn | Emphasis::RequiredBy
+            )
+        });
+        for (edge, &relationship) in connections {
+            let points: Vec<_> = edge
+                .points
+                .iter()
+                .map(|p| (p.x as f32, p.y as f32))
+                .collect();
+            if let Some(route) = connections::route(&points) {
+                canvas = canvas.draws(connections::draw(
+                    &route,
+                    Emphasis::for_edge(relationship, selected),
+                ));
             }
         }
         for (i, (resource, rect)) in graph
@@ -707,6 +716,7 @@ impl Tile for Terraform {
                 action_color(resource.action)
             };
             let (x, y, w, h) = (rect.x as f32, rect.y as f32, rect.w as f32, rect.h as f32);
+            let glyph = Glyph::resource(&resource.kind);
             let pick = id.clone();
             canvas = canvas
                 .draw(
@@ -715,12 +725,19 @@ impl Tile for Terraform {
                         .stroke(outline, if selected == Some(i) { 2.5 } else { 1.5 })
                         .radius(8.),
                 )
+                .draws(icons::draw(
+                    glyph,
+                    x + 12.,
+                    y + 10.,
+                    20.,
+                    if muted { Token::Text4 } else { Token::Text2 },
+                ))
                 .draw(
-                    Label::new(&resource.name, x + 12., y + 12.)
+                    Label::new(&resource.name, x + 42., y + 12.)
                         .size(14.)
                         .semibold()
                         .color(if muted { Token::Text4 } else { Token::Text })
-                        .max_width(w - 24.),
+                        .max_width(w - 54.),
                 )
                 .draw(
                     Label::new(&resource.kind, x + 12., y + 34.)
@@ -750,8 +767,9 @@ impl Tile for Terraform {
                 .region(
                     Region::new(format!("resource-{i}"), x, y, w, h, &resource.address)
                         .tooltip(format!(
-                            "{} · {}",
+                            "{} · {} · {}",
                             resource.address,
+                            glyph.label(),
                             resource.action.label()
                         ))
                         .on_click(cx.listener(move |this, _, cx| {
@@ -813,6 +831,16 @@ impl Tile for Terraform {
                     })
                     .text_color(action_color(resource.action)),
                 )
+                .child(
+                    text("Solid highlight: depends on")
+                        .text_xs()
+                        .text_color(Token::Text3),
+                )
+                .child(
+                    text("Dashed highlight: required by")
+                        .text_xs()
+                        .text_color(Token::Text3),
+                )
                 .child(text("Depends on").font_semibold().text_sm());
             let deps: Vec<_> = graph
                 .edges
@@ -829,6 +857,23 @@ impl Tile for Terraform {
             }
             for dep in deps {
                 details = details.child(copyable(dep).mono());
+            }
+            details = details.child(text("Required by").font_semibold().text_sm());
+            let dependents: Vec<_> = graph
+                .edges
+                .iter()
+                .filter(|&&(_, target)| target == index)
+                .map(|&(source, _)| graph.resources[source].address.clone())
+                .collect();
+            if dependents.is_empty() {
+                details = details.child(
+                    text("None in this graph")
+                        .text_sm()
+                        .text_color(Token::Text3),
+                );
+            }
+            for dependent in dependents {
+                details = details.child(copyable(dependent).mono());
             }
             if !resource.in_graph {
                 details=details.child(text("Plan-only resource: historical dependency links are not present in the current graph.").text_sm().text_color(Token::Text3));

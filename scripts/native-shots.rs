@@ -99,8 +99,17 @@ fn terraform_publication_shots() {
     }
     for details in [false, true] {
         if details {
-            assert!(cx.update(|cx| tile.read(cx).click_region("body/diagram", "resource-0", cx)));
-            cx.run_until_parked();
+            // The sample's subnet has outgoing and multiple incoming links,
+            // exercising both highlight styles amid compound module edges.
+            assert!(cx.update(|cx| tile.read(cx).click_region("body/diagram", "resource-5", cx)));
+            loop {
+                cx.run_until_parked();
+                if cx.update(|cx| tile.read(cx).texts().iter().any(|s| s == "Required by")) {
+                    break;
+                }
+                assert!(Instant::now() < end);
+                std::thread::sleep(Duration::from_millis(20));
+            }
             assert!(cx.update(|cx| tile.read(cx).press_key("f", cx)));
         }
         for (theme, light) in [("dark", false), ("light", true)] {

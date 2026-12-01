@@ -74,7 +74,8 @@ pub fn place(diagram: &Diagram) -> Drawing {
             };
             LayoutCluster {
                 parent,
-                title_w: (m.chars().count() as f64 * 7.).min(500.),
+                title_w: (if m == "root" { 11 } else { m.chars().count() } as f64 * 7.).min(500.)
+                    + 26.,
             }
         })
         .collect();
