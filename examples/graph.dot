@@ -1,0 +1,17 @@
+digraph G {
+  rankdir = "RL";
+  node [shape = rect];
+  subgraph "cluster_module.network" {
+    label = "module.network";
+    "module.network.aws_vpc.main" [label="aws_vpc.main"];
+    "module.network.aws_subnet.app" [label="aws_subnet.app"];
+  }
+  "module.app.aws_instance.web" [label="aws_instance.web"];
+  "module.app.aws_security_group.web" [label="aws_security_group.web"];
+  "module.data.aws_db_instance.primary" [label="aws_db_instance.primary"];
+  "module.network.aws_subnet.app" -> "module.network.aws_vpc.main";
+  "module.app.aws_security_group.web" -> "module.network.aws_vpc.main";
+  "module.app.aws_instance.web" -> "module.network.aws_subnet.app";
+  "module.app.aws_instance.web" -> "module.app.aws_security_group.web";
+  "module.data.aws_db_instance.primary" -> "module.network.aws_subnet.app";
+}

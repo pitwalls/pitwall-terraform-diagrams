@@ -1,0 +1,13 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.13.0",
+  "resource_changes": [
+    {"address":"module.network.aws_vpc.main","change":{"actions":["no-op"]}},
+    {"address":"module.network.aws_subnet.app","change":{"actions":["create"]}},
+    {"address":"module.app.aws_instance.web[0]","change":{"actions":["delete","create"]}},
+    {"address":"module.app.aws_instance.web[1]","change":{"actions":["create"]}},
+    {"address":"module.app.aws_security_group.web","change":{"actions":["update"]}},
+    {"address":"module.data.aws_db_instance.primary","change":{"actions":["no-op"]}},
+    {"address":"module.data.aws_db_instance.retired","change":{"actions":["delete"]}}
+  ]
+}

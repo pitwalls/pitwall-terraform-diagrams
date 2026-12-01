@@ -1,0 +1,64 @@
+{
+  "v": 2,
+  "id": "terraform-diagrams",
+  "name": "Terraform Diagrams",
+  "version": "0.1.0",
+  "pitwall": ">=0.9.0",
+  "icon": "branch",
+  "description": "Terraform resources and dependencies, grouped by module with planned change colors",
+  "tagline": "Your Terraform infrastructure, drawn beside your agents",
+  "categories": [
+    "docs"
+  ],
+  "license": "Apache-2.0",
+  "permissions": {
+    "files.read": {
+      "reason": "To import Terraform graph and optional plan JSON files from the project you open this tile in"
+    }
+  },
+  "contributes": {
+    "tiles": [
+      {
+        "id": "main",
+        "title": "Terraform Diagrams",
+        "icon": "branch",
+        "wasm": "tile.wasm",
+        "world": "pitwall:tile@0.1.0",
+        "input": "input.schema.json",
+        "tools": [
+          {
+            "name": "show",
+            "kind": "present",
+            "description": "Show a Terraform infrastructure graph. Updates this agent\u2019s item in place; import files locally and retain identities/actions only. Arrows point to dependencies.",
+            "input": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 160,
+                  "description": "Title of this infrastructure diagram"
+                },
+                "dot": {
+                  "type": "string",
+                  "maxLength": 524288,
+                  "description": "Default terraform graph DOT output. Resource addresses only; do not include plan or state values."
+                },
+                "graph_path": {
+                  "type": "string",
+                  "maxLength": 512,
+                  "description": "Project-relative path to default terraform graph DOT output; requires Read project files."
+                },
+                "plan_path": {
+                  "type": "string",
+                  "maxLength": 512,
+                  "description": "Optional project-relative terraform show -json saved-plan export for action colors. Attribute values are discarded."
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

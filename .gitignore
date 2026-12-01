@@ -1,0 +1,7 @@
+/target
+# Built by `pitwall extension dev` from target/wasm32-wasip2/release/.
+/tile.wasm
+*.pwtile
+*.pwsig
+*.key
+/release/

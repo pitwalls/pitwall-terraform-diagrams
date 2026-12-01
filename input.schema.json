@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "maxLength": 160,
+      "description": "Title of this infrastructure diagram"
+    },
+    "dot": {
+      "type": "string",
+      "maxLength": 524288,
+      "description": "Default terraform graph DOT output. Resource addresses only; do not include plan or state values."
+    },
+    "graph_path": {
+      "type": "string",
+      "maxLength": 512,
+      "description": "Project-relative path to default terraform graph DOT output; requires Read project files."
+    },
+    "plan_path": {
+      "type": "string",
+      "maxLength": 512,
+      "description": "Optional project-relative terraform show -json saved-plan export for action colors. Attribute values are discarded."
+    }
+  },
+  "additionalProperties": false
+}
