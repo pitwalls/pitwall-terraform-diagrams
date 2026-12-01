@@ -11,6 +11,10 @@ def environment(root=ROOT, base=None):
     flags = encoded.split('\x1f') if encoded else shlex.split(env.get('RUSTFLAGS', ''), posix=os.name != 'nt')
     cargo_home = Path(env.get('CARGO_HOME', Path.home() / '.cargo')).expanduser()
     target = Path(env.get('CARGO_TARGET_DIR', root / 'target')).expanduser()
+    if not cargo_home.is_absolute():
+        cargo_home = Path(root) / cargo_home
+    if not target.is_absolute():
+        target = Path(root) / target
     mappings = [(Path(root), '/source/terraform-diagrams'), (cargo_home, '/cargo'), (target, '/target')]
     seen = set()
     forbidden = []
