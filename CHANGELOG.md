@@ -11,3 +11,5 @@
 - Make dependency arrows easier to follow with stronger arrowheads, contrasting
   line separation and rounded existing bends. Select a resource to distinguish
   outgoing dependencies from incoming required-by links, listed in its inspector.
+- Clear resource selection when Undo restores a graph so links never highlight
+  another resource at the previous numeric position.

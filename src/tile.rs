@@ -444,6 +444,7 @@ impl Tile for Terraform {
                 self.drawings.clear();
                 let views: Vec<_> = self.views.keys().cloned().collect();
                 for view in views {
+                    self.view(&view).selected = None;
                     if self
                         .views
                         .get(&view)

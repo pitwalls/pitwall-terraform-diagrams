@@ -171,6 +171,39 @@ fn selecting_a_resource_distinguishes_dependencies_and_required_by_links() {
         );
     }
 }
+
+#[test]
+fn undo_clears_selection_instead_of_highlighting_another_restored_resource() {
+    let mut t = tile();
+    assert!(show(
+        &mut t,
+        "builder",
+        "infra",
+        r#"digraph {"aws_subnet.app" -> "aws_vpc.main";}"#
+    )
+    .is_ok());
+    assert!(show(
+        &mut t,
+        "builder",
+        "infra",
+        r#"digraph {"aws_instance.web" -> "aws_db_instance.primary";}"#
+    )
+    .is_ok());
+    let replacement = t.last_call().unwrap();
+    t.click_region("aws_instance.web");
+    assert!(t.find_text("Resource details").is_some());
+    t.undo(replacement);
+    assert!(t.find_text("Resource details").is_none());
+    assert_eq!(
+        t.canvas("diagram")
+            .regions
+            .iter()
+            .map(|r| r.label.as_str())
+            .collect::<Vec<_>>(),
+        vec!["aws_subnet.app", "aws_vpc.main"]
+    );
+    assert!(!t.canvas("diagram").ops.iter().any(|op| matches!(op,DrawOp::Path(path) if matches!(path.stroke.as_ref().map(|s|&s.color),Some(Paint::Token(Token::Text))))));
+}
 fn tile() -> Session {
     let mut t = Harness::build(env!("CARGO_MANIFEST_DIR"))
         .project("example")
