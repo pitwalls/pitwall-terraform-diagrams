@@ -60,5 +60,17 @@
         ]
       }
     ]
-  }
+  },
+  "repository": "https://github.com/pitwalls/pitwall-terraform-diagrams",
+  "homepage": "https://github.com/pitwalls/pitwall-terraform-diagrams",
+  "screenshots": [
+    {
+      "path": "screenshots/diagram.png",
+      "caption": "Native Terraform resource diagram, grouped by module with saved-plan change labels"
+    },
+    {
+      "path": "screenshots/details.png",
+      "caption": "Inspect a resource and its dependency links without displaying attribute values"
+    }
+  ]
 }

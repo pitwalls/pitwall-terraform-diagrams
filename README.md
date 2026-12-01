@@ -6,7 +6,10 @@ clickable resource inspector make a large graph easier to explore. An optional
 saved plan adds **Create**, **Update**, **Replace**, **Destroy**, **Read**, **Import**
 and **Forget** labels using Pitwall's theme colors.
 
-Requires Pitwall 0.9.0 or later. This is a local preview extension, version 0.1.0.
+Requires Pitwall 0.9.0 or later. Version 0.1.0 uses Pitwall’s preview Tile SDK.
+[Source and releases](https://github.com/pitwalls/pitwall-terraform-diagrams).
+
+![Native Terraform diagram with plan change labels](screenshots/diagram-dark.png)
 
 ## Open a diagram
 
@@ -86,22 +89,49 @@ accepted; unknown action kinds are labeled **Other change**.
 ## Build, test and package
 
 The SDK and C4 layout library are pinned to public Git commits in `Cargo.toml`.
-The pinned Rust toolchain includes `wasm32-wasip2`.
+The pinned Rust toolchain includes `wasm32-wasip2`; `Cargo.lock` freezes the
+resolved dependencies. `.pitwall-sdk-rev` names the matching SDK/checker revision.
 
 ```sh
 cargo test
 cargo clippy --all-targets -- -D warnings
-cargo build --release --target wasm32-wasip2
-cp target/wasm32-wasip2/release/terraform_diagrams.wasm tile.wasm
+python3 scripts/check-deps.py
+python3 scripts/build-component.py
 pitwall extension check .
 pitwall extension pack .
 ```
 
-With a custom `CARGO_TARGET_DIR`, copy the component from that directory instead.
+The build script discovers the actual Cargo-reported component artifact and
+works with a custom `CARGO_TARGET_DIR`. CI runs the same locked build, native
+and guest lint, native/runtime tests, dependency-boundary check and offline
+extension check. The manually triggered **Prepare unsigned release candidate**
+workflow produces an unsigned package, SHA-256 and source/SDK commits as an
+artifact. It does not sign or publish a GitHub release.
+
+For a signed release, download the `.pwtile` and its adjacent `.pwtile.pwsig`
+from [Releases](https://github.com/pitwalls/pitwall-terraform-diagrams/releases),
+then use Pitwall’s **Install from file**. Review the publisher and requested
+permissions before enabling it.
+
 To try the unsigned local preview, install this folder through Pitwall's
 **Settings → Extensions → Install from folder** and review its permissions. A
 public catalog release needs a publisher-signed package; private signing keys
 are not part of this project.
+
+## Native publication screenshots
+
+The screenshots are captured from the actual extension inside Pitwall’s native
+GPUI renderer, using a temporary app data folder and the synthetic example.
+No production extension is installed or enabled. To regenerate them on macOS:
+
+```sh
+python3 scripts/native-screenshots.py --pitwall /path/to/pitwall --out screenshots
+```
+
+The script creates and removes a separate Git worktree at `.pitwall-sdk-rev`;
+it does not edit the given checkout’s working files. A native pixel regression
+rejects a collapsed/blank canvas before writing the pictures. Both dark and
+light overview/inspector screenshots are included.
 
 ## License and credits
 
