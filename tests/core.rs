@@ -198,3 +198,11 @@ fn compound_layout_keeps_nodes_inside_modules_and_handles_cycles() {
         }
     }
 }
+
+#[test]
+fn unknown_escapes_keep_utf8_boundaries_without_panicking() {
+    let source = "digraph {\"aws_vpc.main\" [label=\"escaped \\é and \\🌍\"]; }";
+    assert!(dot::parse(source).is_ok());
+    let invalid = "digraph {\"aws_vpc.\\é\";}";
+    assert!(dot::parse(invalid).is_err());
+}

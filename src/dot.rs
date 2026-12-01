@@ -133,7 +133,9 @@ fn lex(source: &str) -> Result<Vec<Token>, Error> {
                                 b't' => text.push('\t'),
                                 _ => {
                                     text.push('\\');
-                                    text.push(c as char);
+                                    let ch = source[i..].chars().next().unwrap();
+                                    text.push(ch);
+                                    i += ch.len_utf8() - 1;
                                 }
                             }
                             i += 1;
